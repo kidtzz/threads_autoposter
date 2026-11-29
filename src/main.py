@@ -11,6 +11,7 @@ from src.scheduler import assign_schedules, post_due, run_loop
 from src.sheets_loader import fetch_affiliate_links_from_sheet, fetch_new_products_from_sheet, update_sheet_tag
 from src.threads_client import ThreadsAPIError, ThreadsClient
 from src.token_manager import TokenManager
+from src.web import run_web_server
 from src.utils import (
     HISTORY_PATH,
     JAKARTA_TZ,
@@ -174,11 +175,8 @@ def cmd_blast(auto_approve: bool, post_now_flag: bool, dry_run: bool) -> int:
             total_drafts.extend(drafts)
         if not dry_run:
             pid = item.get("id") or f"P-{uuid.uuid4().hex[:6]}"
-            update_sheet_tag(
-                item["url"],
-                status_product="no",
-                product_id=pid if not item.get("id") else None,
-            )
+            if not item.get("id"):
+                update_sheet_tag(item["url"], product_id=pid)
 
     print(f"\nBlast selesai generate {len(total_drafts)} draft.")
     if not post_now_flag:
@@ -219,7 +217,13 @@ def cmd_blast(auto_approve: bool, post_now_flag: bool, dry_run: bool) -> int:
             if not dry_run and q.get("product_url"):
                 url = q["product_url"]
                 cnt = sum(1 for h in history if h.get("status") == "posted" and h.get("product_url") == url)
-                update_sheet_tag(url, tag=f"posted_{cnt}x", post_count=cnt)
+                update_sheet_tag(
+                    url,
+                    tag=f"posted_{cnt}x",
+                    post_count=cnt,
+                    status_product="no",
+                    topic_tag=q.get("topic_tag"),
+                )
             print(f"  [POSTED] {q['account']} -> {q['id']}")
         except (ThreadsAPIError, ValueError) as exc:
             print(f"  [FAILED] {q['account']} -> {q['id']}: {exc}")
@@ -284,6 +288,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Langsung posting semua draft hasil blast (wajib dengan --auto-approve).",
     )
 
+    web_parser = subparsers.add_parser("web", help="Jalankan Web UI lokal di localhost.")
+    web_parser.add_argument("--port", type=int, default=8000, help="Port Web UI (default: 8000).")
+
     subparsers.add_parser("review", help="Review draft 'pending' satu per satu di terminal.")
     subparsers.add_parser("post-due", help="Posting semua draft 'approved' yang sudah jatuh tempo.")
     subparsers.add_parser("run", help="Jalankan loop scheduler (Asia/Jakarta).")
@@ -325,6 +332,9 @@ def main(argv: list[str] | None = None) -> int:
         )
     if args.command == "blast":
         return cmd_blast(args.auto_approve, args.post_now, args.dry_run)
+    if args.command == "web":
+        run_web_server(port=args.port)
+        return 0
     if args.command == "review":
         return cmd_review()
     if args.command == "post-due":

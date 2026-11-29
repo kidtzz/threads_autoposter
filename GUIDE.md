@@ -24,6 +24,11 @@ python -m src.main repost --account akun_rumah --count 1           # Buat konten
 python -m src.main repost --account akun_rumah --id P-a1b2c3         # Repost berdasarkan ID di Google Sheet
 ```
 
+**Web UI (Dashboard Lokal)**
+```powershell
+python -m src.main web --port 8000                               # Buka http://127.0.0.1:8000 di browser
+```
+
 **Lainnya**
 ```powershell
 python -m src.main check-tokens                                   # Cek status token semua akun

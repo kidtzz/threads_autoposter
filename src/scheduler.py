@@ -141,7 +141,13 @@ def post_due(dry_run: bool = False) -> int:
                 total_for_url = sum(
                     1 for h in history if h.get("status") == "posted" and h.get("product_url") == url
                 )
-                update_sheet_tag(url, tag=f"posted_{total_for_url}x", post_count=total_for_url)
+                update_sheet_tag(
+                    url,
+                    tag=f"posted_{total_for_url}x",
+                    post_count=total_for_url,
+                    status_product="no",
+                    topic_tag=item.get("topic_tag"),
+                )
         except (ThreadsAPIError, ValueError) as exc:
             logger.error("Failed to publish post [%s] for %s: %s", item["id"], item["account"], exc)
             item["last_error"] = str(exc)

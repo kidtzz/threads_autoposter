@@ -18,6 +18,7 @@ function doPost(e) {
   var countCol = headers.indexOf("post_count");
   var statusCol = headers.indexOf("status_product");
   var idCol = headers.indexOf("id");
+  var topicCol = headers.indexOf("topic_tag");
 
   if (urlCol === -1) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Column 'url' not found" }))
@@ -37,6 +38,9 @@ function doPost(e) {
       }
       if (idCol !== -1 && data.id !== undefined && data.id !== null) {
         sheet.getRange(i + 1, idCol + 1).setValue(data.id);
+      }
+      if (topicCol !== -1 && data.topic_tag !== undefined && data.topic_tag !== null) {
+        sheet.getRange(i + 1, topicCol + 1).setValue(data.topic_tag);
       }
       return ContentService.createTextOutput(JSON.stringify({ ok: true, row: i + 1 }))
         .setMimeType(ContentService.MimeType.JSON);

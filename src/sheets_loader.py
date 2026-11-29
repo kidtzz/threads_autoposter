@@ -128,8 +128,9 @@ def update_sheet_tag(
     post_count: int | None = None,
     status_product: str | None = None,
     product_id: str | None = None,
+    topic_tag: str | None = None,
 ) -> bool:
-    """Update 'tag', 'post_count', 'status_product', and/or 'id' in Google Sheet via Apps Script."""
+    """Update 'tag', 'post_count', 'status_product', 'id', and/or 'topic_tag' in Google Sheet."""
     webhook_url = get_env_var("GOOGLE_SHEET_WEBHOOK_URL")
     if not webhook_url or not url:
         return False
@@ -147,6 +148,8 @@ def update_sheet_tag(
         payload["status_product"] = status_product
     if product_id is not None:
         payload["id"] = product_id
+    if topic_tag is not None:
+        payload["topic_tag"] = topic_tag
     try:
         resp = requests.post(webhook_url, json=payload, timeout=15)
         resp.raise_for_status()
