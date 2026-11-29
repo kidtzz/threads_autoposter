@@ -1,0 +1,23 @@
+# Environment & Secrets
+.env
+data/tokens.json
+
+# Data & Logs
+data/queue.json
+data/history.json
+data/history.db
+logs/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/

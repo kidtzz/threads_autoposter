@@ -1,0 +1,81 @@
+accounts:
+  - name: "akun_tech"
+    env_prefix: "ACCOUNT1"
+    username: "@username_1"
+    niche: "Gadget & Aksesoris Kerja"
+    persona: "Anak kantor yang suka ngoprek setup meja kerja, praktis, dan suka cari barang worth-it harga miring."
+    tone: "Santai, akrab, agak jenaka, tidak kaku"
+    language: "Indonesia santai"
+    allowed_topics:
+      - "Setup meja kerja minimalis"
+      - "Tips produktivitas kerja"
+      - "Aksesoris HP dan laptop yang fungsional"
+      - "Kebiasaan kerja WFH/WFO"
+    forbidden_topics:
+      - "Politik dan SARA"
+      - "Klaim kesehatan atau medis"
+      - "Judi online atau pinjol"
+    posting_hours:
+      - "08:30"
+      - "12:30"
+      - "19:30"
+    posts_per_day: 2
+    affiliate_links:
+      - product_name: "Stand Laptop Aluminium Lipat"
+        url: "https://shope.ee/contoh1"
+        description: "Stand laptop lipat bahan aluminium, ringan dan bikin posisi layar sejajar mata."
+      - product_name: "Kabel Data USB-C Fast Charging Braided"
+        url: "https://shope.ee/contoh2"
+        description: "Kabel braided 1.5m yang awet dan tidak gampang kusut."
+
+  - name: "akun_rumah"
+    env_prefix: "ACCOUNT2"
+    username: "@username_2"
+    niche: "Perlengkapan Rumah & Dapur Praktis"
+    persona: "Ibu/bapak muda yang suka rumah rapi, hobi masak simpel, dan senang nemu barang rumah tangga yang bikin hidup lebih mudah."
+    tone: "Hangat, relatable, seperti ngobrol sama tetangga atau teman"
+    language: "Indonesia santai"
+    allowed_topics:
+      - "Tips beres-beres rumah cepat"
+      - "Ide masak harian simpel"
+      - "Alat dapur dan organizer yang berguna"
+      - "Hemat belanja bulanan"
+    forbidden_topics:
+      - "Politik dan SARA"
+      - "Klaim obat atau suplemen"
+      - "Gosip selebriti"
+    posting_hours:
+      - "09:15"
+      - "15:00"
+      - "20:15"
+    posts_per_day: 2
+    affiliate_links:
+      - product_name: "Rak Bumbu Dapur Susun Minimalis"
+        url: "https://shope.ee/contoh3"
+        description: "Rak bumbu 2 tingkat hemat tempat untuk dapur mungil."
+      - product_name: "Kotak Penyimpanan Kulkas Transparan"
+        url: "https://shope.ee/contoh4"
+        description: "Food container bening supaya isi kulkas lebih rapi dan gampang dicari."
+
+  - name: "akun_gaya"
+    env_prefix: "ACCOUNT3"
+    username: "@username_3"
+    niche: "Fashion Harian & Skincare Simpel"
+    persona: "Teman tongkrongan yang suka outfit simpel tapi rapi, dan rutinitas skincare anti-ribet."
+    tone: "Kasual, ekspresif tapi tetap natural, tidak lebay"
+    language: "Indonesia santai"
+    allowed_topics:
+      - "Mix and match outfit harian"
+      - "Tips merawat pakaian biar awet"
+      - "Rutinitas skincare dasar (cuci muka, moisturizer, sunscreen)"
+      - "Rekomendasi tas atau sepatu nyaman"
+    forbidden_topics:
+      - "Klaim memutihkan instan atau klaim medis kulit"
+      - "Body shaming"
+      - "Politik dan SARA"
+    posting_hours:
+      - "10:00"
+      - "16:30"
+      - "21:00"
+    posts_per_day: 2
+    affiliate_links: []
