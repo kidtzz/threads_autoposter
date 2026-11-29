@@ -20,7 +20,8 @@ python -m src.main post-due                                 # Post draft yang ja
 
 **Repost (maks 3x per produk)**
 ```powershell
-python -m src.main repost --account akun_rumah --count 1    # Buat konten baru dengan link yang sama
+python -m src.main repost --account akun_rumah --count 1           # Buat konten baru (produk acak)
+python -m src.main repost --account akun_rumah --id P-a1b2c3         # Repost berdasarkan ID di Google Sheet
 ```
 
 **Lainnya**

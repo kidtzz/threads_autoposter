@@ -158,7 +158,7 @@ def _build_prompts(
             "1. Mulai dengan hook/situasi sehari-hari yang relate dengan masalah yang diselesaikan produk ini.\n"
             "2. Ceritakan manfaatnya berdasarkan detail/deskripsi di atas saja (jangan mengarang spesifikasi, harga, atau diskon).\n"
             "3. Hindari bahasa iklan klise seperti 'Yuk buruan checkout!', 'Diskon gede!', atau 'Jangan sampai kehabisan!'.\n"
-            "4. Sisipkan link dengan CTA halus di akhir, dan WAJIB akhiri dengan tagar #affiliate.\n"
+            "4. Sisipkan link dengan CTA halus di akhir (tanpa tagar #affiliate atau tulisan affiliate).\n"
             "5. Gunakan paragraf pendek (1-2 kalimat per baris) agar enak dibaca di Threads."
         )
     else:
@@ -251,6 +251,12 @@ def generate_drafts(
         product = random.choice(affiliate_links) if is_promo else None
         logger.info("Generating draft %d/%d (%s, %s)...", i + 1, count, post_type, fmt)
 
+        topic_tag = (
+            (product.get("topic_tag") if product else None)
+            or account.get("default_topic")
+            or None
+        )
+
         text = ""
         for attempt in range(3):
             if provider is not None:
@@ -258,9 +264,6 @@ def generate_drafts(
                 text = provider.generate_text(sys_p, usr_p)
             else:
                 text = _fallback_dry_run_text(account, post_type, fmt, product, i + 1 + attempt)
-
-            if post_type == "promo" and "#affiliate" not in text.lower() and "#ad" not in text.lower():
-                text = f"{text.rstrip()} #affiliate"
 
             if len(text) > 500:
                 text = text[:497].rstrip() + "..."
@@ -276,6 +279,7 @@ def generate_drafts(
             "type": post_type,
             "product_name": product["product_name"] if product else None,
             "product_url": product["url"] if product else None,
+            "topic_tag": topic_tag,
             "scheduled_time": None,
             "status": "approved" if auto_approve else "pending",
             "created_at": datetime.now(JAKARTA_TZ).isoformat(),

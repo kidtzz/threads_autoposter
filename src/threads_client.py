@@ -137,6 +137,7 @@ class ThreadsClient(BasePlatformClient):
         media_type: str,
         text: str,
         image_url: str | None = None,
+        topic_tag: str | None = None,
     ) -> str:
         """Create a Threads media container and return its creation_id."""
         url = f"{GRAPH_BASE_URL}/v1.0/{user_id}/threads"
@@ -147,6 +148,8 @@ class ThreadsClient(BasePlatformClient):
         }
         if image_url:
             payload["image_url"] = image_url
+        if topic_tag:
+            payload["topic_tag"] = topic_tag
 
         res = self._request_with_retry("POST", url, data=payload)
         creation_id = res.get("id")
@@ -173,12 +176,13 @@ class ThreadsClient(BasePlatformClient):
         access_token: str,
         text: str,
         dry_run: bool = False,
+        topic_tag: str | None = None,
     ) -> dict[str, Any]:
         """Publish a TEXT post to Threads (or simulate if dry_run=True)."""
         self._validate_text(text)
 
         if dry_run:
-            logger.info("[DRY-RUN] Would publish TEXT to user_id=%s (%d chars): %s", user_id, len(text), text)
+            logger.info("[DRY-RUN] Would publish TEXT to user_id=%s topic=%s (%d chars): %s", user_id, topic_tag, len(text), text)
             return {"status": "dry_run", "id": "dry_run_post_id", "text": text}
 
         limit_info = self.check_publishing_limit(user_id, access_token)
@@ -189,6 +193,7 @@ class ThreadsClient(BasePlatformClient):
             access_token=access_token,
             media_type="TEXT",
             text=text,
+            topic_tag=topic_tag,
         )
         post_id = self._publish_container(user_id, access_token, creation_id)
         logger.info("Published TEXT post_id=%s for user_id=%s", post_id, user_id)

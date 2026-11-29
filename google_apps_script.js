@@ -17,6 +17,7 @@ function doPost(e) {
   var tagCol = headers.indexOf("tag");
   var countCol = headers.indexOf("post_count");
   var statusCol = headers.indexOf("status_product");
+  var idCol = headers.indexOf("id");
 
   if (urlCol === -1) {
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: "Column 'url' not found" }))
@@ -33,6 +34,9 @@ function doPost(e) {
       }
       if (statusCol !== -1 && data.status_product !== undefined && data.status_product !== null) {
         sheet.getRange(i + 1, statusCol + 1).setValue(data.status_product);
+      }
+      if (idCol !== -1 && data.id !== undefined && data.id !== null) {
+        sheet.getRange(i + 1, idCol + 1).setValue(data.id);
       }
       return ContentService.createTextOutput(JSON.stringify({ ok: true, row: i + 1 }))
         .setMimeType(ContentService.MimeType.JSON);

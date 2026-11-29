@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import sys
+import uuid
 
 from src.content_generator import generate_drafts
 from src.scheduler import assign_schedules, post_due, run_loop
-from src.sheets_loader import fetch_new_products_from_sheet, update_sheet_tag
+from src.sheets_loader import fetch_affiliate_links_from_sheet, fetch_new_products_from_sheet, update_sheet_tag
 from src.threads_client import ThreadsAPIError, ThreadsClient
 from src.token_manager import TokenManager
 from src.utils import (
@@ -172,7 +173,12 @@ def cmd_blast(auto_approve: bool, post_now_flag: bool, dry_run: bool) -> int:
             )
             total_drafts.extend(drafts)
         if not dry_run:
-            update_sheet_tag(item["url"], status_product="no")
+            pid = item.get("id") or f"P-{uuid.uuid4().hex[:6]}"
+            update_sheet_tag(
+                item["url"],
+                status_product="no",
+                product_id=pid if not item.get("id") else None,
+            )
 
     print(f"\nBlast selesai generate {len(total_drafts)} draft.")
     if not post_now_flag:
@@ -204,6 +210,7 @@ def cmd_blast(auto_approve: bool, post_now_flag: bool, dry_run: bool) -> int:
                 access_token=token or "dry_run_token",
                 text=q["text"],
                 dry_run=dry_run,
+                topic_tag=q.get("topic_tag"),
             )
             q["status"] = "dry_run_posted" if dry_run else "posted"
             q["posted_at"] = datetime.now(JAKARTA_TZ).isoformat()
@@ -253,6 +260,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Generate konten baru untuk produk yang sama (maks 3x post).",
     )
     repost_parser.add_argument("--account", required=True, help="Nama akun di config/accounts.yaml.")
+    repost_parser.add_argument("--id", dest="product_id", default=None, help="ID produk di Google Sheet (opsional).")
     repost_parser.add_argument("--url", default=None, help="URL produk spesifik (opsional).")
     repost_parser.add_argument("--count", type=int, default=1, help="Jumlah draft yang dibuat.")
     repost_parser.add_argument(
@@ -300,12 +308,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "generate":
         return cmd_generate(args.account, args.count, args.auto_approve, args.dry_run)
     if args.command == "repost":
+        target_url = args.url
+        if args.product_id and not target_url:
+            links = fetch_affiliate_links_from_sheet(args.account)
+            match = next((p for p in links if p.get("id") == args.product_id), None)
+            if not match:
+                print(f"ID produk '{args.product_id}' tidak ditemukan di Google Sheet untuk {args.account}.")
+                return 1
+            target_url = match["url"]
         return cmd_generate(
             args.account,
             args.count,
             args.auto_approve,
             args.dry_run,
-            only_url=args.url,
+            only_url=target_url,
         )
     if args.command == "blast":
         return cmd_blast(args.auto_approve, args.post_now, args.dry_run)

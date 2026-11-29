@@ -55,9 +55,11 @@ def fetch_affiliate_links_from_sheet(account_name: str | None = None) -> list[di
 
         links.append(
             {
+                "id": norm.get("id") or "",
                 "product_name": product_name,
                 "url": url,
                 "description": norm.get("description") or norm.get("deskripsi") or "",
+                "topic_tag": norm.get("topic_tag") or norm.get("community") or norm.get("topic") or "",
             }
         )
 
@@ -107,10 +109,12 @@ def fetch_new_products_from_sheet() -> list[dict[str, Any]]:
 
         items.append(
             {
+                "id": norm.get("id") or "",
                 "account": (norm.get(acc_key) if acc_key else "") or norm.get("akun") or "",
                 "product_name": product_name,
                 "url": url,
                 "description": norm.get("description") or norm.get("deskripsi") or "",
+                "topic_tag": norm.get("topic_tag") or norm.get("community") or norm.get("topic") or "",
             }
         )
 
@@ -123,8 +127,9 @@ def update_sheet_tag(
     tag: str | None = None,
     post_count: int | None = None,
     status_product: str | None = None,
+    product_id: str | None = None,
 ) -> bool:
-    """Update 'tag', 'post_count', and/or 'status_product' in Google Sheet via Apps Script."""
+    """Update 'tag', 'post_count', 'status_product', and/or 'id' in Google Sheet via Apps Script."""
     webhook_url = get_env_var("GOOGLE_SHEET_WEBHOOK_URL")
     if not webhook_url or not url:
         return False
@@ -140,10 +145,12 @@ def update_sheet_tag(
         payload["post_count"] = post_count
     if status_product is not None:
         payload["status_product"] = status_product
+    if product_id is not None:
+        payload["id"] = product_id
     try:
         resp = requests.post(webhook_url, json=payload, timeout=15)
         resp.raise_for_status()
-        logger.info("Updated Google Sheet tag='%s' (count=%d) for %s", tag, post_count, url)
+        logger.info("Updated Google Sheet for %s -> %s", url, resp.text)
         return True
     except requests.RequestException as exc:
         logger.warning("Failed to update Google Sheet tag for %s: %s", url, exc)

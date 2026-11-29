@@ -128,6 +128,7 @@ def post_due(dry_run: bool = False) -> int:
                 access_token=token or "dry_run_token",
                 text=item["text"],
                 dry_run=dry_run,
+                topic_tag=item.get("topic_tag"),
             )
             item["status"] = "dry_run_posted" if dry_run else "posted"
             item["posted_at"] = datetime.now(JAKARTA_TZ).isoformat()
