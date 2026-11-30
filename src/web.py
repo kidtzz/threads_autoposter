@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
@@ -19,6 +19,7 @@ from src.token_manager import TokenManager
 from src.utils import (
     HISTORY_PATH,
     JAKARTA_TZ,
+    LOGS_DIR,
     QUEUE_PATH,
     get_account_by_name,
     load_accounts_config,
@@ -60,7 +61,7 @@ HTML_PAGE = """<!DOCTYPE html>
     button.tab { padding: 4px 10px; font-size: 12px; border-radius: 99px; }
     button.tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     input, select, textarea { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; width: 100%; }
-    textarea { min-height: 135px; margin: 8px 0 4px; font-family: inherit; resize: vertical; }
+    textarea { min-height: 200px; margin: 8px 0 4px; font-family: inherit; resize: vertical; }
     .badge { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 11px; font-weight: 600; background: #e5e7eb; }
     .badge.pending { background: #fef3c7; color: #92400e; }
     .badge.approved { background: #dcfce7; color: #166534; }
@@ -78,60 +79,67 @@ HTML_PAGE = """<!DOCTYPE html>
   <div class="topbar">
     <div>
       <h1>Threads Autoposter</h1>
-      <div class="muted">Panel kontrol lokal — generate, review, dan posting</div>
+      <div class="muted">Local control panel — generate, review, and publish</div>
     </div>
     <div class="stats">
-      <span class="stat-pill">Pending: <b id="sPending">0</b></span>
-      <span class="stat-pill">Approved: <b id="sApproved">0</b></span>
+      <span class="stat-pill">Drafts: <b id="sPending">0</b></span>
       <span class="stat-pill">Posted: <b id="sPosted">0</b></span>
-      <button onclick="checkTokens(this)">Cek Token</button>
+      <button onclick="checkTokens(this)">Check Token</button>
     </div>
   </div>
 
   <div class="grid">
     <div>
       <div class="card">
-        <h3>1. Blast dari Google Sheet</h3>
+        <h3>1. Blast from Google Sheet</h3>
         <div class="col">
-          <button onclick="previewNewSheet(this)">Cek Baru</button>
+          <button onclick="previewNewSheet(this)">Check New</button>
           <div id="newPreview" class="preview-box" style="display:none;"></div>
           <div class="row">
             <button class="primary" style="flex:1" onclick="runBlast(false, false, this)">Blast Draft</button>
-            <button class="primary" style="flex:1" onclick="runBlast(true, false, this)">Blast + Approve</button>
+            <button class="ok" style="flex:1" onclick="runBlast(true, true, this)">Blast &amp; Post</button>
           </div>
-          <button class="ok" onclick="runBlast(true, true, this)">Blast &amp; Post</button>
         </div>
       </div>
 
       <div class="card">
-        <h3>Log Aktivitas</h3>
-        <div id="log">Siap.</div>
+        <h3>Activity Log</h3>
+        <div id="log">Ready.</div>
       </div>
     </div>
 
     <div>
       <div class="card">
         <h3>
-          <span>Antrean Draft (<span id="qCount">0</span>)</span>
+          <span>Draft Queue (<span id="qCount">0</span>)</span>
           <div class="row">
-            <button class="tab active" onclick="setFilter('all', this)">Semua</button>
-            <button class="tab" onclick="setFilter('pending', this)">Pending</button>
-            <button class="tab" onclick="setFilter('approved', this)">Approved</button>
+            <button class="tab active" onclick="setFilter('all', this)">All</button>
+            <button class="tab" onclick="setFilter('pending', this)">Drafts</button>
             <button class="ok" onclick="postDue(this)">Post Due</button>
           </div>
         </h3>
-        <div id="queueList">Memuat...</div>
+        <div id="queueList">Loading...</div>
+        <div id="qPager" class="row" style="justify-content:center; gap:12px; margin-top:10px;"></div>
       </div>
     </div>
   </div>
 
   <div class="card">
-    <h3>Riwayat Terakhir (<span id="hCount">0</span>)</h3>
-    <div id="historyList">Memuat...</div>
+    <h3 style="justify-content:center; gap:8px;">Recent History (<span id="hCount">0</span> Posted)</h3>
+    <div id="historyList">Loading...</div>
+    <div id="hPager" class="row" style="justify-content:center; gap:12px; margin-top:12px;"></div>
+  </div>
+
+  <div class="card">
+    <h3>App Log (app.log)</h3>
+    <pre id="serverLog" style="background:#111827; color:#34d399; padding:12px 14px; border-radius:8px; font-family:Consolas,monospace; font-size:12px; white-space:pre-wrap; max-height:260px; overflow-y:auto; margin:0;">Loading logs...</pre>
   </div>
 
   <script>
     let currentFilter = 'all';
+    let qPage = 1;
+    let hPage = 1;
+    const PAGE_SIZE = 5;
     let cachedState = { accounts: [], queue: [], history: [] };
 
     function log(msg) {
@@ -148,6 +156,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     function setFilter(f, btn) {
       currentFilter = f;
+      qPage = 1;
       document.querySelectorAll('button.tab').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       renderQueue();
@@ -156,19 +165,23 @@ HTML_PAGE = """<!DOCTYPE html>
     function updateCharCount(id) {
       const txt = document.getElementById(`txt-${id}`).value;
       const el = document.getElementById(`cnt-${id}`);
-      el.textContent = `${txt.length}/500 karakter`;
+      el.textContent = `${txt.length}/500 chars`;
       el.className = txt.length > 500 ? 'char-count over' : 'char-count';
     }
 
     function renderQueue() {
-      const items = cachedState.queue
+      const allItems = cachedState.queue
         .filter(q => currentFilter === 'all' || q.status === currentFilter)
         .slice()
         .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-      document.getElementById('qCount').textContent = items.length;
+      document.getElementById('qCount').textContent = allItems.length;
+      const totalPages = Math.max(1, Math.ceil(allItems.length / PAGE_SIZE));
+      if (qPage > totalPages) qPage = totalPages;
+      const items = allItems.slice((qPage - 1) * PAGE_SIZE, qPage * PAGE_SIZE);
       const qDiv = document.getElementById('queueList');
       if (!items.length) {
         qDiv.innerHTML = '<p class="muted">Tidak ada draft di kategori ini.</p>';
+        document.getElementById('qPager').innerHTML = '';
         return;
       }
       qDiv.innerHTML = items.map(item => `
@@ -179,49 +192,71 @@ HTML_PAGE = """<!DOCTYPE html>
               <span>${item.account}</span>
               <span class="badge ${item.status}">${item.status}</span>
               ${item.topic_tag ? `<span class="badge">&gt; ${item.topic_tag}</span>` : ''}
+              ${item.price ? `<span class="badge" style="background:#dbeafe;color:#1e40af;">${item.price}</span>` : ''}
+              ${item.product_url ? `<a href="${item.product_url}" target="_blank" style="font-size:12px;color:#2563eb;text-decoration:none;">Open Link ↗</a>` : ''}
             </div>
-            <span class="muted">${item.scheduled_time ? item.scheduled_time.replace('T', ' ').slice(0, 16) : 'belum dijadwalkan'}</span>
+            <span class="muted">${item.scheduled_time ? item.scheduled_time.replace('T', ' ').slice(0, 16) : 'unscheduled'}</span>
           </div>
           <textarea id="txt-${item.id}" oninput="updateCharCount('${item.id}')">${item.text}</textarea>
-          <div id="cnt-${item.id}" class="char-count ${item.text.length > 500 ? 'over' : ''}">${item.text.length}/500 karakter</div>
+          <div id="cnt-${item.id}" class="char-count ${item.text.length > 500 ? 'over' : ''}">${item.text.length}/500 chars</div>
           <div class="row">
-            ${item.status === 'pending'
-              ? `
-                <button class="ok" onclick="updateDraft('${item.id}', 'approved')">Approve</button>
-                <button onclick="saveText('${item.id}')">Simpan</button>
+            ${(item.status === 'posted' || item.status === 'dry_run_posted')
+              ? (item.product_url ? `<button onclick="repostItem('${item.account}', '${item.product_url}', this)">Repost</button>` : '')
+              : `
                 <button class="primary" onclick="postItemNow('${item.id}', this)">Post</button>
-                <button class="danger" onclick="deleteDraft('${item.id}')">Hapus</button>
-              `
-              : (item.product_url ? `<button onclick="repostItem('${item.account}', '${item.product_url}', this)">Repost</button>` : '')}
+                <button onclick="regenerateDraft('${item.id}', this)">Regenerate</button>
+                <button onclick="saveText('${item.id}')">Save</button>
+                <button class="danger" onclick="deleteDraft('${item.id}')">Delete</button>
+              `}
           </div>
         </div>
       `).join('');
+      document.getElementById('qPager').innerHTML = totalPages > 1
+        ? `<button ${qPage <= 1 ? 'disabled' : ''} onclick="qPage--; renderQueue();">Prev</button><span class="muted">Hal ${qPage}/${totalPages}</span><button ${qPage >= totalPages ? 'disabled' : ''} onclick="qPage++; renderQueue();">Next</button>`
+        : '';
     }
 
-    async function loadState() {
-      cachedState = await api('/api/state');
-
-      document.getElementById('sPending').textContent = cachedState.queue.filter(q => q.status === 'pending').length;
-      document.getElementById('sApproved').textContent = cachedState.queue.filter(q => q.status === 'approved').length;
-      document.getElementById('sPosted').textContent = cachedState.history.length;
-
-      renderQueue();
-
-      document.getElementById('hCount').textContent = cachedState.history.length;
+    function renderHistory() {
+      const allHist = cachedState.history.slice().reverse();
+      document.getElementById('hCount').textContent = allHist.length;
+      const totalPages = Math.max(1, Math.ceil(allHist.length / PAGE_SIZE));
+      if (hPage > totalPages) hPage = totalPages;
+      const recent = allHist.slice((hPage - 1) * PAGE_SIZE, hPage * PAGE_SIZE);
       const hDiv = document.getElementById('historyList');
-      const recent = cachedState.history.slice(-8).reverse();
       hDiv.innerHTML = recent.length ? recent.map(h => `
-        <div class="draft-item" style="padding:10px 0; font-size:13px;">
+        <div class="draft-item" style="padding:10px 0;">
           <div class="row" style="justify-content:space-between; margin-bottom:4px;">
-            <div><b>${h.account}</b> ${h.topic_tag ? `<span class="badge">&gt; ${h.topic_tag}</span>` : ''}</div>
+            <div class="row">
+              <b>${h.account}</b>
+              ${h.topic_tag ? `<span class="badge">&gt; ${h.topic_tag}</span>` : ''}
+              ${h.price ? `<span class="badge" style="background:#dbeafe;color:#1e40af;">${h.price}</span>` : ''}
+              ${h.product_url ? `<a href="${h.product_url}" target="_blank" style="font-size:12px;color:#2563eb;text-decoration:none;">Link ↗</a>` : ''}
+            </div>
             <div class="row">
               <span class="muted">${(h.posted_at || '').replace('T', ' ').slice(0, 16)}</span>
               ${h.product_url ? `<button onclick="repostItem('${h.account}', '${h.product_url}', this)">Repost</button>` : ''}
             </div>
           </div>
-          <div style="color:#374151;">${h.text.slice(0, 140)}${h.text.length > 140 ? '...' : ''}</div>
+          <details>
+            <summary class="muted" style="font-weight:400; font-size:13px; color:#374151;">${h.text.replace(/\\n+/g, ' ').slice(0, 95)}${h.text.length > 95 ? '...' : ''}</summary>
+            <div style="background:#f9fafb; border:1px solid #f3f4f6; border-radius:8px; padding:10px 12px; margin-top:6px; font-size:13px; color:#374151; white-space:pre-wrap;">${h.text.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#2563eb;">$1</a>')}</div>
+          </details>
         </div>
       `).join('') : '<p class="muted">Belum ada riwayat.</p>';
+      document.getElementById('hPager').innerHTML = totalPages > 1
+        ? `<button ${hPage <= 1 ? 'disabled' : ''} onclick="hPage--; renderHistory();">Prev</button><span class="muted">Hal ${hPage}/${totalPages}</span><button ${hPage >= totalPages ? 'disabled' : ''} onclick="hPage++; renderHistory();">Next</button>`
+        : '';
+    }
+
+    async function loadState() {
+      cachedState = await api('/api/state');
+
+      document.getElementById('sPending').textContent = cachedState.queue.length;
+      document.getElementById('sPosted').textContent = cachedState.history.length;
+
+      renderQueue();
+      renderHistory();
+      document.getElementById('serverLog').textContent = cachedState.app_logs || 'Belum ada log.';
     }
 
     async function withLoading(btn, fn) {
@@ -302,6 +337,15 @@ HTML_PAGE = """<!DOCTYPE html>
       await loadState();
     }
 
+    async function regenerateDraft(id, btn) {
+      await withLoading(btn, async () => {
+        log(`Generating ulang draft [${id}]...`);
+        const res = await api('/api/queue/regenerate', 'POST', { id });
+        log(res.message);
+        await loadState();
+      });
+    }
+
     async function postItemNow(id, btn) {
       await withLoading(btn, async () => {
         const text = document.getElementById(`txt-${id}`).value;
@@ -312,11 +356,33 @@ HTML_PAGE = """<!DOCTYPE html>
       });
     }
 
+    async function refreshLogs() {
+      const res = await api('/api/logs');
+      const el = document.getElementById('serverLog');
+      el.textContent = res.logs || 'Belum ada log dalam 2 hari terakhir.';
+    }
+
     loadState();
+    setInterval(refreshLogs, 3000);
   </script>
 </body>
 </html>
 """
+
+
+def _get_recent_logs() -> str:
+    """Return app.log lines from the last 2 days (today and yesterday)."""
+    log_file = LOGS_DIR / "app.log"
+    if not log_file.exists():
+        return ""
+    now = datetime.now(JAKARTA_TZ)
+    valid_dates = {
+        now.strftime("%Y-%m-%d"),
+        (now - timedelta(days=1)).strftime("%Y-%m-%d"),
+    }
+    lines = log_file.read_text(encoding="utf-8", errors="replace").splitlines()
+    recent = [ln for ln in lines if len(ln) >= 10 and ln[:10] in valid_dates]
+    return "\n".join(reversed(recent[-100:]))
 
 
 class WebHandler(BaseHTTPRequestHandler):
@@ -356,13 +422,29 @@ class WebHandler(BaseHTTPRequestHandler):
                 {"name": a["name"], "username": a.get("username", "")}
                 for a in load_accounts_config()
             ]
+            price_map = {
+                p["url"]: p["price"]
+                for p in fetch_affiliate_links_from_sheet()
+                if p.get("url") and p.get("price")
+            }
+            queue = load_json_list(QUEUE_PATH)
+            history = load_json_list(HISTORY_PATH)
+            for item in queue + history:
+                url = item.get("product_url")
+                if url and url in price_map:
+                    item["price"] = price_map[url]
             self._send_json(
                 {
                     "accounts": accounts,
-                    "queue": load_json_list(QUEUE_PATH),
-                    "history": load_json_list(HISTORY_PATH),
+                    "queue": queue,
+                    "history": history,
+                    "app_logs": _get_recent_logs(),
                 }
             )
+            return
+
+        if path == "/api/logs":
+            self._send_json({"logs": _get_recent_logs()})
             return
 
         if path == "/api/check-tokens":
@@ -463,6 +545,30 @@ class WebHandler(BaseHTTPRequestHandler):
             queue = [q for q in load_json_list(QUEUE_PATH) if q.get("id") != draft_id]
             save_json_list(QUEUE_PATH, queue)
             self._send_json({"message": f"Draft [{draft_id}] dihapus."})
+            return
+
+        if path == "/api/queue/regenerate":
+            draft_id = data.get("id")
+            queue = load_json_list(QUEUE_PATH)
+            target = next((q for q in queue if q.get("id") == draft_id), None)
+            if not target:
+                self._send_json({"message": f"Draft [{draft_id}] tidak ditemukan."}, status=404)
+                return
+            acc = get_account_by_name(target["account"])
+            new_drafts = generate_drafts(acc, count=1, only_url=target.get("product_url"))
+            if not new_drafts:
+                self._send_json({"message": "Gagal generate ulang (kuota produk habis atau AI error)."}, status=400)
+                return
+            fresh = new_drafts[0]
+            # Reload queue, update target in-place, and remove the temporary fresh entry
+            updated_queue = [q for q in load_json_list(QUEUE_PATH) if q.get("id") != fresh["id"]]
+            for q in updated_queue:
+                if q.get("id") == draft_id:
+                    q["text"] = fresh["text"]
+                    q["topic_tag"] = fresh.get("topic_tag")
+                    break
+            save_json_list(QUEUE_PATH, updated_queue)
+            self._send_json({"message": f"Draft [{draft_id}] berhasil digenerate ulang."})
             return
 
         if path == "/api/queue/post-now":

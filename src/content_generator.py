@@ -43,12 +43,11 @@ class GeminiProvider(BaseAIProvider):
     """Google Gemini provider using google-genai SDK with model fallback."""
 
     FALLBACK_MODELS = [
-        "gemini-3.8-flash",
-        "gemini-3.8-flash-lite",
         "gemini-3.5-flash-lite",
+        "gemini-3.8-flash",
     ]
 
-    def __init__(self, api_key: str, model: str = "gemini-3.8-flash") -> None:
+    def __init__(self, api_key: str, model: str = "gemini-3.5-flash-lite") -> None:
         from google import genai
         from google.genai import types
 
@@ -139,7 +138,8 @@ def _build_prompts(
         f"Topik yang boleh dibahas: {allowed}\n"
         f"Topik yang DILARANG: {forbidden}\n\n"
         "ATURAN KETAT:\n"
-        "- Tulis dalam bahasa Indonesia santai dan natural seperti manusia biasa di Threads (kalimat pendek, tidak kaku).\n"
+        "- Tulis dalam bahasa Indonesia santai dan natural seperti orang biasa ngetik di HP di Threads.\n"
+        "- Tanda baca (titik, koma, huruf kapital) JANGAN terlalu rapi/baku seperti artikel—sesekali pakai huruf kecil di awal kalimat atau tanpa titik di akhir baris, biar terasa real manusia.\n"
         "- DILARANG pakai pembuka klise AI seperti 'Di era sekarang...', 'Tak dapat dipungkiri...', 'Pernahkah kamu...', atau 'Simak tips berikut!'.\n"
         "- Maksimal 1-2 emoji (atau tanpa emoji sama sekali) dan hindari tanda seru berlebihan.\n"
         "- Maksimal 480 karakter (WAJIB di bawah 500 karakter).\n"
@@ -148,18 +148,23 @@ def _build_prompts(
     )
 
     if post_type == "promo" and product:
-        desc = product.get("description", "").strip() or "(tidak ada deskripsi tambahan, fokus pada kegunaan umum produk)"
+        desc = product.get("description", "").strip() or "(tidak ada deskripsi tambahan, fokus pada kegunaan umum produk secara realistis)"
         user_prompt = (
-            f"Buat 1 postingan Threads dengan format '{fmt}' yang membahas produk berikut secara natural:\n"
-            f"- Nama produk: {product['product_name']}\n"
-            f"- Detail/deskripsi produk: {desc}\n"
+            f"Buat 1 postingan Threads dengan gaya '{fmt}' yang terasa 100% seperti tulisan manusia biasa di Threads, "
+            f"fokus pada solusi dari masalah sehari-hari.\n"
+            f"- Produk: {product['product_name']}\n"
+            f"- Detail realistis: {desc}\n"
             f"- Link: {product['url']}\n\n"
-            "Panduan penulisan:\n"
-            "1. Mulai dengan hook/situasi sehari-hari yang relate dengan masalah yang diselesaikan produk ini.\n"
-            "2. Ceritakan manfaatnya berdasarkan detail/deskripsi di atas saja (jangan mengarang spesifikasi, harga, atau diskon).\n"
-            "3. Hindari bahasa iklan klise seperti 'Yuk buruan checkout!', 'Diskon gede!', atau 'Jangan sampai kehabisan!'.\n"
-            "4. Sisipkan link dengan CTA halus di akhir (tanpa tagar #affiliate atau tulisan affiliate).\n"
-            "5. Gunakan paragraf pendek (1-2 kalimat per baris) agar enak dibaca di Threads."
+            "Panduan penulisan agar benar-benar manusiawi:\n"
+            "1. Mulai dari masalah/kerepotan nyata sehari-hari yang sering dialami orang (relatable).\n"
+            "2. Ceritakan bagaimana produk ini jadi solusi praktisnya secara jujur dan santai (jangan mengarang harga, diskon, atau klaim palsu).\n"
+            "3. Pakai bahasa ngobrol Indonesia yang luwes (boleh pakai kata seperti 'sih', 'tuh', 'soalnya', 'lumayan', 'kepake'), jangan kaku seperti artikel atau brosur.\n"
+            "4. Di akhir, beri ajakan ringan yang tulus dan tidak memaksa (misal: 'yang lagi ngalamin hal sama bisa cek di sini:' atau 'kalau lagi butuh, ini linknya:'), tanpa tagar #affiliate.\n"
+            "5. Kalimat pendek-pendek (1-2 kalimat per baris) agar enak dibaca di Threads.\n\n"
+            "FORMAT OUTPUT WAJIB:\n"
+            "Baris 1: TOPIC: <1-3 kata nama komunitas/topik Threads yang paling cocok untuk produk & solusinya, misal: Tips Rumah, Gadget & Tech, Fashion Harian, Skincare, Parenting>\n"
+            "Baris 2: ---\n"
+            "Baris 3 dst: <isi postingan Threads>"
         )
     else:
         user_prompt = (
@@ -251,19 +256,28 @@ def generate_drafts(
         product = random.choice(affiliate_links) if is_promo else None
         logger.info("Generating draft %d/%d (%s, %s)...", i + 1, count, post_type, fmt)
 
-        topic_tag = (
-            (product.get("topic_tag") if product else None)
-            or account.get("default_topic")
-            or None
-        )
+        sheet_topic = (product.get("topic_tag") if product else None) or ""
+        topic_tag = sheet_topic or account.get("default_topic") or None
 
         text = ""
         for attempt in range(3):
             if provider is not None:
                 sys_p, usr_p = _build_prompts(account, post_type, fmt, product)
-                text = provider.generate_text(sys_p, usr_p)
+                raw = provider.generate_text(sys_p, usr_p)
+                if "---" in raw and raw.lstrip().upper().startswith("TOPIC:"):
+                    header_part, body_part = raw.split("---", 1)
+                    ai_topic = header_part.split(":", 1)[1].strip().strip(".")
+                    if not sheet_topic and ai_topic:
+                        topic_tag = ai_topic[:40]
+                    text = body_part.strip()
+                else:
+                    text = raw.strip()
             else:
                 text = _fallback_dry_run_text(account, post_type, fmt, product, i + 1 + attempt)
+
+            if post_type == "promo" and product and product.get("url"):
+                if product["url"] not in text:
+                    text = f"{text.rstrip()}\n{product['url']}"
 
             if len(text) > 500:
                 text = text[:497].rstrip() + "..."
@@ -279,6 +293,7 @@ def generate_drafts(
             "type": post_type,
             "product_name": product["product_name"] if product else None,
             "product_url": product["url"] if product else None,
+            "price": product.get("price") if product else None,
             "topic_tag": topic_tag,
             "scheduled_time": None,
             "status": "approved" if auto_approve else "pending",

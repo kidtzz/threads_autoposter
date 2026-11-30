@@ -59,6 +59,7 @@ def fetch_affiliate_links_from_sheet(account_name: str | None = None) -> list[di
                 "product_name": product_name,
                 "url": url,
                 "description": norm.get("description") or norm.get("deskripsi") or "",
+                "price": norm.get("price") or norm.get("harga") or "",
                 "topic_tag": norm.get("topic_tag") or norm.get("community") or norm.get("topic") or "",
             }
         )
@@ -114,6 +115,7 @@ def fetch_new_products_from_sheet() -> list[dict[str, Any]]:
                 "product_name": product_name,
                 "url": url,
                 "description": norm.get("description") or norm.get("deskripsi") or "",
+                "price": norm.get("price") or norm.get("harga") or "",
                 "topic_tag": norm.get("topic_tag") or norm.get("community") or norm.get("topic") or "",
             }
         )
