@@ -333,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "blast":
         return cmd_blast(args.auto_approve, args.post_now, args.dry_run)
     if args.command == "web":
-        run_web_server(port=args.port)
+        run_web_server(host="0.0.0.0", port=args.port)
         return 0
     if args.command == "review":
         return cmd_review()

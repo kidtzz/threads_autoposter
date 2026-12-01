@@ -29,7 +29,7 @@ from src.utils import (
 
 logger = logging.getLogger("threads_autoposter.web")
 
-HTML_PAGE = """<!DOCTYPE html>
+HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
