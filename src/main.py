@@ -288,8 +288,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Langsung posting semua draft hasil blast (wajib dengan --auto-approve).",
     )
 
-    web_parser = subparsers.add_parser("web", help="Jalankan Web UI lokal/cloud.")
-    web_parser.add_argument("--port", type=int, default=None, help="Port Web UI (default: env PORT atau 8000).")
+    web_parser = subparsers.add_parser("web", help="Jalankan Web UI lokal di localhost.")
+    web_parser.add_argument("--port", type=int, default=8000, help="Port Web UI (default: 8000).")
 
     subparsers.add_parser("review", help="Review draft 'pending' satu per satu di terminal.")
     subparsers.add_parser("post-due", help="Posting semua draft 'approved' yang sudah jatuh tempo.")

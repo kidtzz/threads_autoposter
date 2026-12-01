@@ -408,6 +408,10 @@ class WebHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
+        if path == "/health":
+            self._send_json({"status": "ok"})
+            return
+
         if path == "/":
             body = HTML_PAGE.encode("utf-8")
             self.send_response(HTTPStatus.OK)
@@ -624,12 +628,8 @@ class WebHandler(BaseHTTPRequestHandler):
         self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
 
 
-def run_web_server(host: str = "0.0.0.0", port: int | None = None) -> None:
-    """Start the local/cloud web UI server."""
-    import os
-
-    if port is None:
-        port = int(os.getenv("PORT", "8000"))
+def run_web_server(host: str = "127.0.0.1", port: int = 8000) -> None:
+    """Start the local web UI server."""
     server = ThreadingHTTPServer((host, port), WebHandler)
     print(f"Web UI berjalan di http://{host}:{port} (Tekan Ctrl+C untuk berhenti)")
     try:
