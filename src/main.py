@@ -209,6 +209,7 @@ def cmd_blast(auto_approve: bool, post_now_flag: bool, dry_run: bool) -> int:
                 text=q["text"],
                 dry_run=dry_run,
                 topic_tag=q.get("topic_tag"),
+                link_attachment=q.get("product_url"),
             )
             q["status"] = "dry_run_posted" if dry_run else "posted"
             q["posted_at"] = datetime.now(JAKARTA_TZ).isoformat()

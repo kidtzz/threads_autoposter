@@ -129,6 +129,7 @@ def post_due(dry_run: bool = False) -> int:
                 text=item["text"],
                 dry_run=dry_run,
                 topic_tag=item.get("topic_tag"),
+                link_attachment=item.get("product_url"),
             )
             item["status"] = "dry_run_posted" if dry_run else "posted"
             item["posted_at"] = datetime.now(JAKARTA_TZ).isoformat()

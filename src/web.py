@@ -597,6 +597,7 @@ class WebHandler(BaseHTTPRequestHandler):
                         access_token=token,
                         text=text,
                         topic_tag=q.get("topic_tag"),
+                        link_attachment=q.get("product_url"),
                     )
                     q["text"] = text
                     q["status"] = "posted"

@@ -159,7 +159,7 @@ def _build_prompts(
             "1. Baris pertama WAJIB jadi hook anti-skip (kalimat pendek yang bikin orang berhenti scroll karena relate atau penasaran).\n"
             "2. Ceritakan bagaimana produk ini jadi solusi praktisnya secara jujur dan santai (jangan mengarang harga, diskon, atau klaim palsu).\n"
             "3. Pakai bahasa ngobrol Indonesia yang luwes (boleh pakai kata seperti 'sih', 'tuh', 'soalnya', 'lumayan', 'kepake'), jangan kaku seperti artikel atau brosur.\n"
-            "4. Di akhir, beri ajakan ringan yang tulus dan tidak memaksa (misal: 'yang lagi ngalamin hal sama bisa cek di sini:' atau 'kalau lagi butuh, ini linknya:'), tanpa tagar #affiliate.\n"
+            "4. JANGAN tulis URL/link di dalam teks (karena preview card produk akan otomatis muncul di bawah postingan). Cukup akhiri dengan ajakan ringan seperti 'cek aja di bawah ya' atau 'taruh di bawah kalau lagi butuh'.\n"
             "5. Kalimat pendek-pendek (1-2 kalimat per baris) agar enak dibaca di Threads.\n\n"
             "FORMAT OUTPUT WAJIB:\n"
             "Baris 1: TOPIC: <1-3 kata nama komunitas/topik Threads yang paling cocok untuk produk & solusinya, misal: Tips Rumah, Gadget & Tech, Fashion Harian, Skincare, Parenting>\n"
@@ -274,10 +274,6 @@ def generate_drafts(
                     text = raw.strip()
             else:
                 text = _fallback_dry_run_text(account, post_type, fmt, product, i + 1 + attempt)
-
-            if post_type == "promo" and product and product.get("url"):
-                if product["url"] not in text:
-                    text = f"{text.rstrip()}\n{product['url']}"
 
             if len(text) > 500:
                 text = text[:497].rstrip() + "..."
